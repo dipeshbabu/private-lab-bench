@@ -1,0 +1,15 @@
+name: PR label request
+run-name: ${{ github.event.action }}
+
+on:
+  pull_request:
+    types: [opened, reopened, edited, synchronize]
+
+permissions: {}
+
+jobs:
+  request-labels:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: echo "The default-branch label workflow will read this PR's metadata."

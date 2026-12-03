@@ -99,3 +99,41 @@ test('invalid dispatch identifiers are rejected before an API call', async () =>
 test('Dependabot uses its native configured labels without write-token requirements', async () => {
   assert.deepEqual(await applyLabels({ github: {}, context: { actor: 'dependabot[bot]' } }), []);
 });
+
+test('workflow-run labeling resolves fork PRs and ignores stale or unrelated heads', async () => {
+  const item = {
+    number: 16, title: 'change', state: 'open', labels: [],
+    base: { repo: { id: 1 } },
+    head: { repo: { id: 2 }, ref: 'feature', sha: 'current' },
+  };
+  const value = fixture({ item, files: ['README.md'] });
+  const { github, context, calls } = value;
+  const run = {
+    event: 'pull_request', path: '.github/workflows/pr-label-request.yml',
+    conclusion: 'success', display_title: 'opened', repository: { id: 1 },
+    head_repository: { id: 2, owner: { login: 'fork-owner' } },
+    head_branch: 'feature', head_sha: 'current',
+  };
+  context.eventName = 'workflow_run';
+  context.payload = { repository: { id: 1 }, workflow_run: run };
+  const list = function list() {};
+  const paginate = github.paginate;
+  github.rest.pulls.list = list;
+  github.paginate = async (method, route) => {
+    if (method !== list) return paginate(method, route);
+    assert.deepEqual(route, {
+      owner: 'owner', repo: 'repository', state: 'open', head: 'fork-owner:feature', per_page: 100,
+    });
+    return [
+      { ...item, number: 17, head: { ...item.head, sha: 'stale' } },
+      { ...item, number: 18, head: { ...item.head, repo: { id: 3 } } },
+      item,
+    ];
+  };
+  assert.deepEqual(await applyLabels(value), ['documentation', 'needs-triage']);
+  assert.deepEqual(calls.map(([method, route]) => [method, route.pull_number ?? route.issue_number]),
+    [['files', 16], ['add', 16]]);
+  assert.deepEqual(await applyLabels({
+    context: { ...context, payload: { ...context.payload, workflow_run: { ...run, path: 'other.yml' } } },
+  }), []);
+});
