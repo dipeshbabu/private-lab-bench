@@ -51,7 +51,12 @@ opendp = ["opendp>=0.16.0,<0.17"]
 proteingym = ["biopython>=1.81,<2"]
 matbench = ["matminer>=0.9.3,<0.11"]
 signing = ["cryptography>=41.0"]
-rdkit = ["rdkit>=2023.9.1"]
+rdkit = [
+  # The PyPI arm64 macOS wheels fail during Murcko scaffold decomposition.
+  # https://github.com/rdkit/rdkit/issues/9836
+  "rdkit>=2023.9.1,!=2026.9.2,!=2026.9.3; sys_platform == 'darwin' and platform_machine == 'arm64'",
+  "rdkit>=2023.9.1; sys_platform != 'darwin' or platform_machine != 'arm64'",
+]
 tdc = [
   "PyTDC==0.4.1",
   "numpy>=1.26.4,<2",
