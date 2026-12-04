@@ -27,20 +27,34 @@ Use a separate **Python 3.11** environment for the pinned TDC/RDKit reference st
 ```sh
 git clone --branch v0.1.6 https://github.com/dipeshbabu/private-lab-bench.git
 cd private-lab-bench
-python -m venv .venv-case
-# Activate .venv-case with your shell's normal activation command.
-python -m pip install -e '.[dev,tdc,signing]' -c docs/case_study/constraints.txt
-python -m scripts.caco2_case_study --download --cache-dir outputs/tdc --output-dir outputs/caco2-case
 ```
 
-This walkthrough uses the v0.1.6 source checkout because the opt-in research scripts and reference constraints are repository assets. The core framework is also installable as `private-lab-bench==0.1.6`. Data downloads stay local and come from the [TDC benchmark workflow](tdc_admet.md). Use an empty output directory for each run.
+On macOS or Linux:
+
+```sh
+python3.11 -m venv .venv-case
+.venv-case/bin/python -m pip install -e '.[dev,tdc,signing]' -c docs/case_study/constraints.txt
+.venv-case/bin/python -m scripts.caco2_case_study --download --cache-dir outputs/tdc --output-dir outputs/caco2-case
+```
+
+On Windows PowerShell:
+
+```powershell
+py -3.11 -m venv .venv-case
+.\.venv-case\Scripts\python.exe -m pip install -e '.[dev,tdc,signing]' -c docs/case_study/constraints.txt
+.\.venv-case\Scripts\python.exe -m scripts.caco2_case_study --download --cache-dir outputs/tdc --output-dir outputs/caco2-case
+```
+
+This walkthrough uses the v0.1.6 source checkout because the opt-in research scripts and reference constraints are repository assets. The core framework is also installable as `private-lab-bench==0.1.6`. Data downloads stay local and come from the [TDC benchmark workflow](tdc_admet.md). Use a new or empty output directory and keep the reusable cache outside it.
 
 Read `outputs/caco2-case/approved/decision.md`, then verify the generated candidate receipt against **that run's own public trust store**:
 
 ```sh
-plb verify outputs/caco2-case/approved/proxy-candidate.json --trust-store outputs/caco2-case/approved/trust-store.yaml --require-trusted-signer --json
-plb verify outputs/caco2-case/approved/proxy-paired.json --trust-store outputs/caco2-case/approved/trust-store.yaml --require-trusted-signer --json
+.venv-case/bin/plb verify outputs/caco2-case/approved/proxy-candidate.json --trust-store outputs/caco2-case/approved/trust-store.yaml --require-trusted-signer --json
+.venv-case/bin/plb verify outputs/caco2-case/approved/proxy-paired.json --trust-store outputs/caco2-case/approved/trust-store.yaml --require-trusted-signer --json
 ```
+
+On Windows, use `.\.venv-case\Scripts\plb.exe` in place of `.venv-case/bin/plb`.
 
 Each run creates a fresh example signing key. The checked-in reference trust store verifies the checked-in examples; it is not the key for your new run. Successful verification reports `authenticated_signer_statement` and `execution_verified: false`. It authenticates the pinned example issuer's statement, not execution, dataset truth, evaluator independence, or scientific validity.
 

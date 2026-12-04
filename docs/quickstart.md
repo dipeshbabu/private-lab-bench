@@ -81,9 +81,12 @@ quality gate. No shareable receipt is created by default.
 Export a CSV with `sample_id,target,prediction` and optional group columns:
 
 ```sh
-plb evaluate YOUR.csv --task-type regression --slice instrument --output-dir YOUR_RESULTS
+plb evaluate YOUR.csv --task-type regression --output-dir YOUR_RESULTS
 plb verify YOUR_RESULTS/evaluation_receipt.json
 ```
+
+Add `--slice instrument` when your CSV contains an `instrument` column. Use a new
+output directory for each experiment so the previous report stays available.
 
 This command computes results locally and invents no acceptance thresholds. Supply
 your own [quality policy](quality_gates.md) when you have scientific acceptance
@@ -96,7 +99,7 @@ names. Classification needs explicit class/probability meaning; see
 [prediction tables](prediction_tables.md). Save settings with:
 
 ```sh
-plb init YOUR.csv --task-type regression --slice instrument --out evaluation.yaml
+plb init YOUR.csv --task-type regression --out evaluation.yaml
 plb validate-config evaluation.yaml
 plb run evaluation.yaml
 ```
@@ -150,5 +153,5 @@ Automated checks do not establish that a new researcher can complete the flow.
 Independent trials remain **0/3**. The [voluntary trial guide](case_study/trial_guide.md)
 records redacted setup friction, interpretation, and decision usefulness without
 private datasets, contact details, or telemetry. See the
-[pending findings](case_study/findings.md). No outreach or researcher feedback is
-claimed by this engineering example.
+[pending findings](case_study/findings.md) and the
+[volunteer invitation](https://github.com/dipeshbabu/private-lab-bench/discussions/115).

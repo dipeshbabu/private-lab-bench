@@ -14,6 +14,11 @@ may submit a short, redacted note in
 optional. Check the [findings](findings.md) for the current trial count. Do not
 submit a complete run directory.
 
+The [volunteer discussion](https://github.com/dipeshbabu/private-lab-bench/discussions/115)
+offers a walkthrough on a separate, pinned development commit. Include the
+source version you actually used in your note so outcomes can be compared
+within the same version.
+
 ## What to try
 
 1. Install from the documented checkout/constraints and run the complete case.
@@ -23,10 +28,15 @@ submit a complete run directory.
 5. Explain what verification established and what remains declared/unverified.
 6. Identify which files could be shared and which must stay local.
 
+For the shorter [onboarding check](../quickstart.md), explain the synthetic
+decision in your own words, locate `decision.json`, and find the command for
+your own CSV. Record this separately from the full case.
+
 ## Optional redacted note template
 
 ```text
 Trial label:
+Version or source commit used:
 Not involved in package development: yes / no / prefer not to state
 Broad environment (optional OS and Python version; no usernames or paths):
 Minutes spent on setup:

@@ -74,3 +74,21 @@ def test_first_run_rejects_existing_files_before_generation(tmp_path):
         example.run_example(tmp_path)
     assert list(tmp_path.iterdir()) == [sentinel]
     assert sentinel.read_bytes() == b"existing private data"
+
+
+def test_first_run_preserves_policy_when_another_run_claims_output(
+    tmp_path, monkeypatch
+):
+    output = tmp_path / "shared"
+    mkdir = Path.mkdir
+
+    def competing_mkdir(path, *args, **kwargs):
+        mkdir(path, *args, **kwargs)
+        if path == output:
+            (output / "quality.yaml").write_text("saved policy", encoding="utf-8")
+
+    monkeypatch.setattr(Path, "mkdir", competing_mkdir)
+    with pytest.raises(ValueError, match="existing files are preserved"):
+        example.run_example(output)
+    assert sorted(path.name for path in output.iterdir()) == ["quality.yaml"]
+    assert (output / "quality.yaml").read_text(encoding="utf-8") == "saved policy"

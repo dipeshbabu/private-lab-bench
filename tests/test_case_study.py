@@ -6,6 +6,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from scripts import caco2_case_study as case
 from scripts.caco2_case_study import case_protocol, evaluate_case, write_decision_page
 
 
@@ -109,6 +110,44 @@ def test_fast_fixture_does_not_redefine_the_published_case_protocol():
     assert production.as_dict()["uncertainty"]["resamples"] == 1000
     assert fixture.as_dict()["uncertainty"]["resamples"] == 100
     assert production.as_dict()["comparison"]["practical_threshold"] == 0.02
+
+
+@pytest.mark.parametrize(
+    ("output_name", "cache_name", "message"),
+    [
+        ("existing", "cache", "output path must be a directory"),
+        ("existing/result", "cache", "output path must be a directory"),
+        ("result", "existing", "cache path must be a directory"),
+        ("result", "existing/cache", "cache path must be a directory"),
+        ("result", "result", "cache outside"),
+        ("result", "result/cache", "cache outside"),
+    ],
+)
+def test_case_cli_rejects_bad_paths_before_loading_data(
+    tmp_path, monkeypatch, capsys, output_name, cache_name, message
+):
+    sentinel = tmp_path / "existing"
+    sentinel.write_bytes(b"existing content")
+
+    def unexpected_prepare(*args, **kwargs):
+        pytest.fail("Invalid paths must be rejected before a benchmark download")
+
+    monkeypatch.setattr(case, "prepare_tdc", unexpected_prepare)
+    with pytest.raises(SystemExit) as failure:
+        case.main(
+            [
+                "--output-dir",
+                str(tmp_path / output_name),
+                "--cache-dir",
+                str(tmp_path / cache_name),
+                "--download",
+            ]
+        )
+    assert failure.value.code == 2
+    stderr = capsys.readouterr().err
+    assert message in stderr and "Traceback" not in stderr
+    assert list(tmp_path.iterdir()) == [sentinel]
+    assert sentinel.read_bytes() == b"existing content"
 
 
 def test_checked_in_examples_verify_and_contain_only_approved_artifacts():

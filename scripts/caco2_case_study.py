@@ -298,12 +298,30 @@ def write_decision_page(public, protocol):
     return path
 
 
+def _directory_path(path, description):
+    try:
+        directory = Path(path).resolve()
+    except RuntimeError as exc:
+        raise ValueError(f"Cannot resolve {description}: {exc}") from exc
+    for existing in (directory, *directory.parents):
+        if existing.exists():
+            if not existing.is_dir():
+                raise ValueError(f"{description} must be a directory or under one")
+            break
+    return directory
+
+
+def _empty_case_output(output):
+    output = _directory_path(output, "The case-study output path")
+    if output.exists() and any(output.iterdir()):
+        raise ValueError("Choose an empty case-study output directory")
+    return output
+
+
 def evaluate_case(
     output, reference, current, training, model_payloads, provenance, *, fixture=False
 ):
-    output = Path(output).resolve()
-    if output.exists() and any(output.iterdir()):
-        raise ValueError("Choose an empty case-study output directory")
+    output = _empty_case_output(output)
     private = output / "local"
     public = output / "approved"
     private.mkdir(parents=True)
@@ -645,19 +663,35 @@ def prepare_tdc(cache, *, download=False):
     return reference, current, training, models, provenance
 
 
-if __name__ == "__main__":
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cache-dir", type=Path, default=Path("outputs/tdc"))
     parser.add_argument(
         "--output-dir", type=Path, default=Path("outputs/caco2-case-study")
     )
     parser.add_argument("--download", action="store_true")
-    args = parser.parse_args()
-    if args.output_dir.exists() and any(args.output_dir.iterdir()):
-        parser.error("Choose an empty output directory")
-    inputs = prepare_tdc(args.cache_dir, download=args.download)
-    result = evaluate_case(args.output_dir, *inputs)
+    args = parser.parse_args(argv)
+    try:
+        output = _empty_case_output(args.output_dir)
+        cache = _directory_path(args.cache_dir, "The TDC cache path")
+        if cache.is_relative_to(output):
+            raise ValueError(
+                "Choose a TDC cache outside the case-study output directory"
+            )
+        inputs = prepare_tdc(cache, download=args.download)
+        result = evaluate_case(output, *inputs)
+    except ImportError as exc:
+        parser.error(
+            f"{exc}. Install the pinned Python 3.11 environment from docs/case_study.md."
+        )
+    except (OSError, ValueError) as exc:
+        parser.error(str(exc))
     print(f"Approved case artifacts: {result['public_dir']}")
     print(
         "Read decision.md for the observed outcome and evidence limits; this does not count as an independent researcher trial."
     )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
