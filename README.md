@@ -91,7 +91,7 @@ Export a local CSV with stable `sample_id`, observed `target`, model `prediction
 and optional group columns such as `instrument`. Then run:
 
 ```sh
-plb evaluate YOUR.csv --task-type regression --slice instrument --output-dir YOUR_RESULTS
+plb evaluate YOUR.csv --task-type regression --output-dir YOUR_RESULTS
 plb verify YOUR_RESULTS/evaluation_receipt.json
 ```
 

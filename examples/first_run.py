@@ -65,15 +65,16 @@ def write_fixture(output: Path) -> tuple[Path, Path]:
 
 def run_example(output_dir: str | Path, *, share_synthetic: bool = False) -> dict:
     output = Path(output_dir).resolve()
+    occupied = "Choose a new or empty output directory; existing files are preserved"
     if output.exists() and (not output.is_dir() or any(output.iterdir())):
-        raise ValueError(
-            "Choose a new or empty output directory; existing files are preserved"
-        )
-    output.mkdir(parents=True, exist_ok=True)
-    # Thresholds are fixed above, before generating or examining the fixture.
-    (output / "quality.yaml").write_text(
-        yaml.safe_dump(QUALITY_POLICY), encoding="utf-8"
-    )
+        raise ValueError(occupied)
+    try:
+        output.mkdir(parents=True, exist_ok=True)
+        # This first write also claims the directory if two runs start together.
+        with (output / "quality.yaml").open("x", encoding="utf-8") as policy:
+            yaml.safe_dump(QUALITY_POLICY, policy)
+    except FileExistsError as exc:
+        raise ValueError(occupied) from exc
     candidate, baseline = write_fixture(output)
     release = None
     if share_synthetic:
@@ -217,7 +218,7 @@ def run_example(output_dir: str | Path, *, share_synthetic: bool = False) -> dic
         "Verification checks integrity. These receipts have no authenticated signer and do not verify execution or scientific validity."
     )
     print(
-        "Next: plb evaluate YOUR.csv --task-type regression --slice instrument --output-dir YOUR_RESULTS"
+        "Next: plb evaluate YOUR.csv --task-type regression --output-dir YOUR_RESULTS"
     )
     return summary
 
