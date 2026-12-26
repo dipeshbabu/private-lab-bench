@@ -376,7 +376,7 @@ jobs:
       - name: Require the real OpenDP backend and test privacy contracts
         run: |
           python -c "import opendp.prelude"
-          pytest -q --cov --cov-report=json:coverage.json tests/test_opendp_backend.py tests/test_privacy_mechanisms.py
+          pytest -q --cov --cov-report=json:coverage.json tests/test_opendp_backend.py tests/test_privacy_mechanisms.py tests/test_subject_metrics.py
       - name: Retain backend coverage
         uses: actions/upload-artifact@v7
         with:
