@@ -294,6 +294,9 @@ not replenish real privacy loss. Coordinate every query and other release
 system for the same protected population. This accountant does not change
 OpenDP's adjacency assumptions or make ordinary evaluation receipts private.
 
+For request deduplication and local release checkpoints, see
+[population accounting](population_accounting.md).
+
 ## 4. Privacy attacks are empirical audits, not guarantees
 
 The built-in loss-threshold membership-inference attack is registered as:

@@ -240,6 +240,25 @@ class SQLitePrivacyBudget:
 
     def spend(self, *, label, epsilon, delta=0.0):
         """Atomically validate and commit a charge before a mechanism samples."""
+        self._charge(label, epsilon, delta)
+
+    def reserve(self, *, request_digest, plan_digest, epsilon):
+        """Reserve a local population request once in the same v1 spend journal."""
+        for digest in (request_digest, plan_digest):
+            if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+                raise ValueError("Expected SHA-256 request and plan bindings")
+        prefix = f"population-query/v1:{request_digest}:"
+        self._charge(prefix + plan_digest, epsilon, 0.0, unique_prefix=prefix)
+
+    def has_reservation(self, *, request_digest, plan_digest, epsilon):
+        """Check a protected checkpoint against the authoritative charge history."""
+        expected = f"population-query/v1:{request_digest}:{plan_digest}"
+        return any(
+            spend.label == expected and spend.epsilon == epsilon and spend.delta == 0
+            for spend in self.spends
+        )
+
+    def _charge(self, label, epsilon, delta, *, unique_prefix=None):
         sqlite3 = _sqlite()
         _label(label, "query label")
         epsilon, delta = _number(epsilon, "epsilon"), _number(delta, "delta")
@@ -248,6 +267,10 @@ class SQLitePrivacyBudget:
                 connection.execute("BEGIN IMMEDIATE")
                 try:
                     budget = self._read(connection)
+                    if unique_prefix and any(
+                        spend.label.startswith(unique_prefix) for spend in budget.spends
+                    ):
+                        raise ValueError("Population request already charged")
                     budget.spend(label=label, epsilon=epsilon, delta=delta)
                     connection.execute(
                         "INSERT INTO plb_budget_spends (label, epsilon, delta) VALUES (?, ?, ?)",

@@ -62,6 +62,7 @@ nav:
   - Reference/current diagnostics: degradation.md
   - Longitudinal receipt trends: trends.md
   - Privacy: privacy.md
+  - Population accounting: population_accounting.md
   - Report integrity: report_integrity.md
   - Receipt trust: receipt_trust.md
   - Quality gates: quality_gates.md
