@@ -77,3 +77,84 @@ An Ed25519 receipt without a trust store may still report internally consistent 
 Give a rotated key a new `key_id`; keep earlier public keys when historical receipts must remain verifiable. Records may include timezone-aware `valid_from` and `expires_at`, such as `2026-01-01T00:00:00Z`. Verification checks validity at the current time. Mark compromised keys `revoked: true` and distribute the updated trust store through the authenticated channel. Offline recipients need the updated store; no central revocation service is assumed.
 
 HMAC remains supported for bilateral local workflows, with evidence level `shared_secret_integrity`. Anyone with the symmetric secret can create a signature; it provides no independently verifiable public signer identity and cannot satisfy `--require-trusted-signer`.
+## Offline execution evidence
+
+An operator can issue a separate `execution-evidence/v1` statement for an
+approved, signed external-validation receipt. The recipient supplies an
+independent expected context and an authorized Ed25519 trust store. The
+verifier checks both signatures and consumes a one-use challenge.
+
+| Result | Meaning |
+| --- | --- |
+| `integrity_only` | The artifact's content matches its self-contained hash. |
+| `authenticated_signer_statement` | A pinned key authenticates the receipt issuer's statement. |
+| `runtime_bound_operator_statement` | The same signer binds the approved receipt to a declared run, runtime, scorer, policy, commitments and challenge. |
+| Independently attested execution | Requires separate hardware evidence under #125. This verifier always reports `execution_verified: false`. |
+
+Existing receipts and `plb verify` keep their current semantics. Operators
+who need this additional declaration issue a new sidecar. Missing evidence,
+unknown versions, a different issuer, an expired challenge or a replay
+fails the additional check. Any stronger scientific conclusion still requires
+evaluation of the data, protocol and analysis.
+
+### Issue and check a declaration
+
+Agree on a JSON context over an authenticated channel. The verifier generates
+a fresh random 32-byte nonce and run ID (lowercase hex), pins the public
+model, protocol, reviewed release policy and runtime SHA-256 digests, and
+sets `scorer`, `scorer_version`, `policy_id`, `signer_id` and `key_id`.
+The [schema](https://github.com/dipeshbabu/private-lab-bench/blob/main/privatelabbench/data/schemas/execution-evidence-v1.schema.json)
+lists all required fields. Use digests of the exact approved artifacts
+and agree on their byte encodings beforehand.
+
+The operator calls the SDK with the evaluation's immutable input and output
+bytes, an approved signed receipt, and the same signer as the receipt.
+Use a dedicated random secret of at least 32 bytes kept local. Timestamps
+are UTC Unix seconds recorded by the operator at start and finish.
+
+```python
+from privatelabbench.reports.execution import sign_execution_evidence
+
+evidence = sign_execution_evidence(
+    receipt, context=context, signer=signer, trust_store=trust,
+    commitment_key=local_secret, input_bytes=evaluated_snapshot,
+    output_bytes=scorer_output, started_at=start, finished_at=finish,
+)
+```
+
+Treat the sidecar as local until a reviewer approves disclosure of the
+metadata, including time, signer, protocol, and linking identifiers. Never
+place subject IDs, labels or paths in the public identifiers. The commitments
+use HMAC-SHA256 with separate input and output prefixes and a fresh nonce.
+Only a party with the secret and original bytes can recompute them.
+For local recomputation pass `snapshots={"key": local_secret, "input": evaluated_snapshot, "output": scorer_output}`
+to the SDK verifier. The result sets `snapshots_matched` to true only after
+both commitments match. The offline CLI checks the signed declaration alone.
+The operator can still lie about which bytes were used, the runtime or the
+clock. A malicious signer can also disclose information in metadata. The
+receipt's export decision alone cannot authorize a new sidecar.
+
+Use the signing extra. Create a protected, persistent local replay directory
+once, shared by all verifier processes in the same trust domain. The CLI
+accepts JSON files including a JSON representation of `receipt-trust-store/v1`.
+
+```sh
+plb verify-execution evidence.json --receipt approved.json --context expected.json --trust-store trust.json --replay-directory consumed --max-age 3600
+```
+
+The SDK equivalent is `verify_execution_evidence(evidence, receipt, expected=context, trust_store=trust, replay_directory="consumed")`.
+Success requires a start time less than the configured age and a finish
+between the start and the verifier's current time. Filesystem exclusive
+creation reserves a challenge once. A crash after reservation can burn a
+nonce. Restoring, replacing, or splitting the directory permits replay.
+Use a new challenge after failure and protect the verifier clock and state.
+
+The signature covers the canonical JSON payload including its version
+domain and signer profile, excluding the outer integrity field. The receipt
+digest covers its entire sorted, compact UTF-8 JSON object including integrity.
+For the public input vector with key bytes 0 through 31, nonce `a` repeated
+64 times and bytes `synthetic`, the HMAC of
+`execution-evidence/v1/input/<nonce>/synthetic` is
+`ea556aff986be23af90bb96093aa1546dfa6df914fd1f86afb8586afd6b81402`.
+The [executable example](https://github.com/dipeshbabu/private-lab-bench/blob/main/tests/test_execution_evidence.py)
+uses a temporary test key and exercises the complete offline flow.

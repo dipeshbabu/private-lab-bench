@@ -1,0 +1,173 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PrivateLabBench execution-evidence/v1",
+  "$defs": {
+    "digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "maxLength": 64
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9_.+-]{0,99}$"
+    }
+  },
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "context",
+    "started_at",
+    "finished_at",
+    "receipt_sha256",
+    "input_commitment",
+    "output_commitment",
+    "signer_statement",
+    "integrity"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "execution-evidence/v1"
+    },
+    "context": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "nonce",
+        "run_id",
+        "model_sha256",
+        "protocol_sha256",
+        "runtime_sha256",
+        "policy_sha256",
+        "scorer",
+        "scorer_version",
+        "signer_id",
+        "key_id",
+        "policy_id"
+      ],
+      "properties": {
+        "nonce": {
+          "$ref": "#/$defs/digest"
+        },
+        "run_id": {
+          "$ref": "#/$defs/digest"
+        },
+        "model_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "protocol_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "runtime_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "policy_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "scorer": {
+          "$ref": "#/$defs/id"
+        },
+        "scorer_version": {
+          "$ref": "#/$defs/id"
+        },
+        "signer_id": {
+          "$ref": "#/$defs/id"
+        },
+        "key_id": {
+          "$ref": "#/$defs/id"
+        },
+        "policy_id": {
+          "$ref": "#/$defs/id"
+        }
+      }
+    },
+    "started_at": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "finished_at": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "receipt_sha256": {
+      "$ref": "#/$defs/digest"
+    },
+    "input_commitment": {
+      "$ref": "#/$defs/digest"
+    },
+    "output_commitment": {
+      "$ref": "#/$defs/digest"
+    },
+    "signer_statement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "signer_id",
+        "key_id",
+        "evaluation_code",
+        "provenance"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "signer-profile/v1"
+        },
+        "signer_id": {
+          "$ref": "#/$defs/id"
+        },
+        "key_id": {
+          "$ref": "#/$defs/id"
+        },
+        "evaluation_code": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "package_version",
+            "python_version"
+          ],
+          "properties": {
+            "package_version": {
+              "type": "string"
+            },
+            "python_version": {
+              "type": "string"
+            }
+          }
+        },
+        "provenance": {
+          "const": "declared_by_signer"
+        }
+      }
+    },
+    "integrity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "algorithm",
+        "payload_sha256",
+        "signed",
+        "signature_algorithm",
+        "signature"
+      ],
+      "properties": {
+        "algorithm": {
+          "const": "sha256"
+        },
+        "payload_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "signed": {
+          "const": true
+        },
+        "signature_algorithm": {
+          "const": "ed25519"
+        },
+        "signature": {
+          "type": "string",
+          "minLength": 88,
+          "maxLength": 88
+        }
+      }
+    }
+  }
+}

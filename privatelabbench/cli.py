@@ -656,6 +656,25 @@ def build_parser() -> argparse.ArgumentParser:
     compare.add_argument("--report", default="reports/model_comparison.md")
     compare.add_argument("--json-report", default="reports/model_comparison.json")
 
+    execution = sub.add_parser(
+        "verify-execution",
+        help="Verify a signed operator declaration and consume its nonce.",
+    )
+    execution.add_argument("evidence")
+    execution.add_argument("--receipt", required=True)
+    execution.add_argument(
+        "--context", required=True, help="Verifier's expected JSON context"
+    )
+    execution.add_argument(
+        "--trust-store", required=True, help="Pinned JSON receipt trust store"
+    )
+    execution.add_argument(
+        "--replay-directory", required=True, help="Existing protected local directory"
+    )
+    execution.add_argument(
+        "--max-age", type=int, default=3600, help="Maximum age in seconds"
+    )
+
     verify_any = sub.add_parser(
         "verify", help="Verify a receipt, run manifest, or JSON report."
     )
@@ -2018,6 +2037,10 @@ def main() -> int:
         except (ValueError, OSError) as exc:
             print(f"Comparison rejected: {exc}")
             return 1
+    if args.command == "verify-execution":
+        from privatelabbench.reports.execution import verify_command
+
+        return verify_command(args)
     if args.command == "verify":
         return verify_any_command(args)
     if args.command == "release-check":
