@@ -14,7 +14,7 @@
     },
     "adapter": {
       "type": "object", "required": ["id", "version"],
-      "properties": {"id": {"const": "plb.linear-json"}, "version": {"const": "1.0.0"}}, "additionalProperties": false
+      "properties": {"id": {"enum": ["plb.linear-json", "plb.onnx-linear", "plb.torch-linear"]}, "version": {"const": "1.0.0"}}, "additionalProperties": false
     },
     "task_type": {"enum": ["regression", "classification"]},
     "features": {

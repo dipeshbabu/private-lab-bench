@@ -56,6 +56,58 @@ def change_artifact(folder, edit):
     change_manifest(folder, update)
 
 
+@pytest.mark.parametrize(
+    ("adapter", "dependency"),
+    [("plb.torch-linear", "torch"), ("plb.onnx-linear", "onnxruntime")],
+)
+def test_optional_cpu_linear_adapters_match_reference(fixture, adapter, dependency):
+    pytest.importorskip(dependency)
+    if dependency == "onnxruntime":
+        pytest.importorskip("onnx")
+    folder, tmp = fixture
+    source = folder / "inputs.csv"
+    table = pd.read_csv(source)
+    table = pd.concat([table] * 12, ignore_index=True).iloc[:257].copy()
+    table["sample_id"] = [f"sample-{i}" for i in range(len(table))]
+    table["excluded"] = "private"
+    table.to_csv(source, index=False)
+    original = source.read_bytes()
+    reference = score(fixture)
+    change_manifest(folder, lambda m: m["adapter"].update(id=adapter))
+    native = score(fixture, output=tmp / "native.csv")
+    repeat = score(fixture, output=tmp / "repeat.csv")
+    actual = pd.read_csv(native["predictions"])
+    assert len(actual) == 257 and list(actual) == ["sample_id", "prediction"]
+    np.testing.assert_allclose(
+        actual.prediction,
+        pd.read_csv(reference["predictions"]).prediction,
+        rtol=0,
+        atol=1e-12,
+    )
+    assert native["execution"]["device"] == "cpu"
+    assert native["prediction_sha256"] == repeat["prediction_sha256"]
+    assert source.read_bytes() == original
+
+
+@pytest.mark.parametrize(
+    ("adapter", "dependency"),
+    [("plb.torch-linear", "torch"), ("plb.onnx-linear", "onnxruntime")],
+)
+def test_optional_cpu_adapter_rejects_label_before_loading_backend(
+    fixture, adapter, dependency, monkeypatch
+):
+    import sys
+
+    folder, tmp = fixture
+    change_manifest(folder, lambda m: m["adapter"].update(id=adapter))
+    monkeypatch.setitem(sys.modules, dependency, None)
+    with pytest.raises(ValueError, match="separate"):
+        score(fixture, target_column="logp")
+    with pytest.raises(ValueError, match="extra"):
+        score(fixture)
+    assert not (tmp / "predictions.csv").exists()
+
+
 def test_frozen_reference_predictions_units_order_ids_and_determinism(fixture):
     folder, tmp_path = fixture
     first = score(fixture)

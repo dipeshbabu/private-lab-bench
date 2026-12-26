@@ -19,6 +19,8 @@ from privatelabbench.privacy.export import atomic_write_json
 MANIFEST_SCHEMA = "model-manifest/v1"
 ADAPTER_ID = "plb.linear-json"
 ADAPTER_VERSION = "1.0.0"
+TORCH_ADAPTER = "plb.torch-linear"
+ONNX_ADAPTER = "plb.onnx-linear"
 MAX_ARTIFACT_BYTES = 8 * 1024 * 1024
 MAX_INPUT_BYTES = 64 * 1024 * 1024
 MAX_FEATURE_VALUES = 20_000_000
@@ -85,7 +87,10 @@ def validate_manifest(value: Any) -> dict:
         raise ValueError(
             "Numeric JSON and matching immutable model/artifact digests are required"
         )
-    if manifest["adapter"] != {"id": ADAPTER_ID, "version": ADAPTER_VERSION}:
+    if not any(
+        manifest["adapter"] == {"id": name, "version": ADAPTER_VERSION}
+        for name in (ADAPTER_ID, TORCH_ADAPTER, ONNX_ADAPTER)
+    ):
         raise ValueError(
             "Unapproved adapter or version; remote/custom code and executable submissions are unsupported"
         )
@@ -252,8 +257,10 @@ class LinearJSONAdapter(TrustedModelAdapter):
     def predict(self, model, features, manifest):
         if "mean" in model:
             features = (features - model["mean"]) / model["scale"]
+            if not np.isfinite(features).all():
+                raise ValueError("Nonfinite standardized features")
         with np.errstate(over="ignore", invalid="ignore"):
-            result = features @ model["coefficients"] + model["intercept"]
+            result = self.linear(model, features)
         if not np.isfinite(result).all():
             raise ValueError("Model inference produced nonfinite values")
         if manifest["task_type"] == "classification":
@@ -264,6 +271,77 @@ class LinearJSONAdapter(TrustedModelAdapter):
             exponent = np.exp(result[~positive])
             probabilities[~positive] = exponent / (1 + exponent)
             result = probabilities
+        return result
+
+    def linear(self, model, features):
+        return features @ model["coefficients"] + model["intercept"]
+
+
+class TorchLinearAdapter(LinearJSONAdapter):
+    """Only the reviewed float64 affine architecture, constructed on CPU."""
+
+    id = TORCH_ADAPTER
+
+    def linear(self, model, features):
+        try:
+            import torch
+        except ImportError as exc:
+            raise ValueError("Install the torch-cpu extra for this adapter") from exc
+        weights = torch.from_numpy(model["coefficients"]).reshape(1, -1)
+        bias = torch.from_numpy(model["intercept"]).reshape(1)
+        result = np.empty(len(features), dtype=np.float64)
+        with torch.inference_mode():
+            for start in range(0, len(features), 256):
+                batch = torch.from_numpy(features[start : start + 256])
+                values = torch.nn.functional.linear(batch, weights, bias)
+                result[start : start + len(batch)] = values[:, 0].numpy()
+        return result
+
+
+class OnnxLinearAdapter(LinearJSONAdapter):
+    """Build a fixed in-memory ONNX graph from reviewed numeric parameters."""
+
+    id = ONNX_ADAPTER
+
+    def linear(self, model, features):
+        try:
+            import onnxruntime as ort
+            from onnx import TensorProto, helper, numpy_helper
+        except ImportError as exc:
+            raise ValueError("Install the onnx-cpu extra for this adapter") from exc
+        graph = helper.make_graph(
+            [helper.make_node("Gemm", ["x", "w", "b"], ["y"])],
+            "plb.linear.v1",
+            [
+                helper.make_tensor_value_info(
+                    "x", TensorProto.DOUBLE, [None, features.shape[1]]
+                )
+            ],
+            [helper.make_tensor_value_info("y", TensorProto.DOUBLE, [None, 1])],
+            [
+                numpy_helper.from_array(model["coefficients"].reshape(-1, 1), "w"),
+                numpy_helper.from_array(model["intercept"].reshape(1), "b"),
+            ],
+        )
+        graph_model = helper.make_model(
+            graph, ir_version=8, opset_imports=[helper.make_opsetid("", 13)]
+        )
+        options = ort.SessionOptions()
+        options.intra_op_num_threads = 1
+        options.inter_op_num_threads = 1
+        options.use_deterministic_compute = True
+        session = ort.InferenceSession(
+            graph_model.SerializeToString(),
+            sess_options=options,
+            providers=["CPUExecutionProvider"],
+        )
+        result = np.empty(len(features), dtype=np.float64)
+        for start in range(0, len(features), 256):
+            batch = features[start : start + 256]
+            (values,) = session.run(["y"], {"x": batch})
+            if values.shape != (len(batch), 1) or values.dtype != np.float64:
+                raise ValueError("Unexpected ONNX output type or dimensions")
+            result[start : start + len(batch)] = values[:, 0]
         return result
 
 
@@ -315,12 +393,20 @@ def score_local(
     artifact = _read_bounded(artifact_path, MAX_ARTIFACT_BYTES)
     if sha256(artifact).hexdigest() != manifest["artifact"]["sha256"]:
         raise ValueError("Model artifact digest mismatch")
-    adapter = LinearJSONAdapter()
+    adapters = {
+        cls.id: cls
+        for cls in (LinearJSONAdapter, TorchLinearAdapter, OnnxLinearAdapter)
+    }
+    adapter = adapters[manifest["adapter"]["id"]]()
     model = adapter.load(artifact, manifest)
     content = _read_bounded(data, MAX_INPUT_BYTES)
     sample = manifest["sample_id_column"]
     frame = pd.read_csv(BytesIO(content), dtype={sample: "string"})
     names = list(expected_units)
+    if target_column is not None and target_column in {sample, *names}:
+        raise ValueError(
+            "Evaluation target must be a separate, complete declared input column"
+        )
     if not {sample, *names} <= set(frame) or frame.empty:
         raise ValueError(
             "Input is missing declared feature/sample-ID columns or contains no observations"
@@ -387,6 +473,18 @@ def score_local(
         "isolation": "none_trusted_in_process",
         "features": manifest["features"],
     }
+    if adapter.id != ADAPTER_ID:
+        info["preprocessing_sha256"] = sha256(
+            json.dumps(
+                {
+                    "preprocessing": manifest["preprocessing"],
+                    "model_sha256": info["model"]["artifact_sha256"],
+                },
+                sort_keys=True,
+                separators=(",", ":"),
+            ).encode()
+        ).hexdigest()
+        info["execution"] = {"device": "cpu", "batch_size": 256, "dtype": "float64"}
     atomic_write_json(provenance, info)
     return {"predictions": str(output), "provenance": str(provenance), **info}
 
