@@ -84,3 +84,41 @@ public_models:
 ```
 
 Pass this with `--release-policy aggregate-release.yaml`. The public writer recomputes summaries from approved scalar fields, discards paths, source hashes, arbitrary plugin metadata, and input verification details, and enforces the release ledger for changed repeated exports. A failed re-run removes obsolete public JSON and Markdown. A new aggregate hash authenticates none of its underlying scientific claims; inspect source signer trust, protocol assumptions, dataset independence, and representativeness separately.
+## Local fixed-effect analysis of paired improvements
+
+Use `privatelabbench.eval.site_inference.combine_paired_effects` only for a
+predeclared common effect across independent sites. This additional SDK path
+requires site-level sampling variances for the paired contrast. The ordinary
+descriptive receipt aggregator cannot recover them from marginal intervals.
+
+```python
+from privatelabbench.eval.site_inference import SiteEffect, combine_paired_effects
+
+protocol = "a" * 64  # synthetic example, replace with the approved protocol digest
+sites = [
+    SiteEffect("a", protocol, "mae", "cluster", 25, 0.10, 0.004),
+    SiteEffect("b", protocol, "mae", "cluster", 40, 0.15, 0.002),
+]
+result = combine_paired_effects(sites, protocol_sha256=protocol, independent=True)
+```
+
+Use baseline minus candidate for MAE or log loss and candidate minus baseline
+for accuracy. Each site must pair the same models on identical eligible
+units. Use a variance of the **estimated improvement**, including the
+within-pair covariance. For a cluster design, compute site effects and
+variances at the independent cluster level. Reject uncertain overlap or
+incompatible sampling and review the assumptions before using this method.
+
+Under independent normal estimates of one effect with known variances
+`v_i`, set `w_i = 1 / v_i`. The estimate is `sum(w_i y_i) / sum(w_i)`,
+with standard error `sqrt(1 / sum(w_i))` and a two-sided normal interval.
+This equals the centralized unit mean only when site weights are proportional
+to the independent unit counts and the estimates have identical weighting.
+Compare with the equal-site estimate to assess sensitivity to imbalance.
+
+Cochran's Q is the weighted sum of squared deviations from the estimate.
+I² is `max(0, 1 - (k - 1) / Q)`, reported as zero when Q is zero.
+With few sites, both measures can be unstable. Heterogeneity can invalidate
+the common-effect interpretation. This interval cannot predict performance
+at a new site. Keep all inputs and outputs local pending statistical and
+disclosure review. The function accepts no rank metrics or marginal F1.
