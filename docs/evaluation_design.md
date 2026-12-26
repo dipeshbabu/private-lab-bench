@@ -108,3 +108,44 @@ Thresholds use the maximum affected-record count across the corresponding declar
 Local receipts retain private paths, input hashes, rule definitions, and bounded identifier examples. Public audit summaries require `include_design_audit: true` in a reviewed release policy. `require_design_audit: true` additionally demands a passing, present, completeness-declared reference audit for every evaluated model/cohort. Small audit cells withhold the summary; raw IDs, molecular fingerprints, source-file hashes, and examples are never exported. Failed audits block release even when the policy omits the strict requirement.
 
 Scientific split auditing is separate from privacy auditing, signer authentication, trusted execution, and prospective/clinical/regulatory validation. An artifact can verify a declared result without independently establishing those facts.
+## Prospective precision and power
+
+Before opening test outcomes, pin the protocol and record the anticipated
+variability of its independent contributions. Keep pilot estimates and the
+planning artifact local. For example, if a paired MAE improvement of 0.2
+is scientifically meaningful and the standard deviation of within-pair
+error differences is 1, the normal approximation gives 155 complete pairs
+for one-sided superiority against zero at 5% significance and 80% power.
+
+```python
+from privatelabbench.eval.planning import plan_evaluation
+
+plan = plan_evaluation(
+    protocol_sha256=protocol.sha256,
+    estimand="paired_mae_improvement",
+    expected_sd=1.0, improvement=0.2, power=0.8,
+)
+```
+
+For precision, pass `half_width` instead of `improvement` and `power`.
+Use the SD of absolute errors for `mae`, the SD of paired differences for
+`paired_mae_improvement`, or `expected_accuracy` for `accuracy`. Accuracy
+uses the Bernoulli SD. The planner withholds counts when fewer than ten
+expected successes or errors make the approximation unreliable.
+
+For two-sided precision use `(z * SD / half_width)^2`, where z is the
+upper normal quantile at alpha/2. For superiority use the sum of the
+one-sided critical quantile and power quantile in place of z, and the
+alternative effect in the denominator. Divide alpha by the predeclared
+family size for Bonferroni planning. Plan each critical slice separately
+with its expected prevalence. The result is per contrast.
+
+For exchangeable within-cluster correlation rho, mean size m and cluster
+size coefficient of variation CV, the approximate inflation factor is
+`1 + ((1 + CV²) m - 1) rho`. Divide the inflated count by m, round up
+to whole clusters and inflate for independent loss of complete clusters.
+Vary these assumptions prospectively. Review missingness, informative
+cluster size, pilot uncertainty and clinically meaningful effects with a
+domain expert. Equivalence, noninferiority and post-hoc power are outside
+this design. The local integrity hash detects changes relative to a saved
+plan. A planning estimate grants no model-quality approval.
