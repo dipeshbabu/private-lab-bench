@@ -396,6 +396,8 @@ def evaluate_benchmark(
     model,
     submission_manifest=None,
     scoring_provenance=None,
+    submission_budget=None,
+    authenticated_participant=None,
 ):
     from privatelabbench.runner import run_config
 
@@ -410,6 +412,14 @@ def evaluate_benchmark(
             if path
         ],
     }
+    if submission_budget is not None:
+        from privatelabbench.submission_budget import SubmissionBudget
+
+        if type(submission_budget) is not SubmissionBudget:
+            raise ValueError("Unsupported submission budget")
+        sources.add(submission_budget.path)
+    elif authenticated_participant is not None:
+        raise ValueError("Authenticated submissions require an owner budget")
     content = None
     deferred_error = None
     try:
@@ -495,6 +505,12 @@ def evaluate_benchmark(
         != identity["artifact_sha256"]
     ):
         raise ValueError("Submission prediction artifact changed from its manifest")
+    if submission_budget is not None:
+        submission_budget.reserve(
+            participant=authenticated_participant,
+            identity=identity,
+            provenance=provenance,
+        )
     table = output / "owner_evaluation.csv"
     atomic_write_csv(table, frame)
     provenance.update(
@@ -532,6 +548,12 @@ def evaluate_benchmark(
         "release": value.get("release", benchmark.protocol.as_dict()["release"]),
         "hidden_benchmark_local": provenance,
     }
+    if submission_budget is not None:
+        settings["release"] = {
+            "schema_version": "release-policy/v1",
+            "id": "owner-only-no-feedback",
+            "enabled": False,
+        }
     config = output / "evaluation.yaml"
     config.write_text(yaml.safe_dump(settings, sort_keys=False), encoding="utf-8")
     return run_config(str(config))

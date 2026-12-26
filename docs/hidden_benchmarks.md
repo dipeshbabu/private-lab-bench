@@ -149,3 +149,42 @@ remain unsupported. Valid predictions can encode hidden inputs, so isolation
 does not authorize disclosure or replace benchmark provenance approval. This
 benchmark command executes no submitted model code and does not route untrusted
 submissions to the trusted adapter.
+## Owner-managed submission budgets
+
+The optional SDK budget provides a conservative feedback policy for a fixed
+benchmark revision. While submissions are open, the owner sees local reports
+and participants receive no metric, rank or slice feedback. The normal
+unbudgeted API remains available for existing deployments. An operator
+enforcing a budget must route every submission through this API and keep the
+unbudgeted evaluator and local files inaccessible to participants.
+
+```python
+from privatelabbench.submission_budget import SubmissionBudget
+from privatelabbench.hidden_benchmarks import evaluate_benchmark
+
+budget = SubmissionBudget("owner/submissions.db", spec_sha256, owner_input_sha256,
+                          limit=5, cooldown_seconds=3600)
+# Provision once before the benchmark opens. Omit this line on restart.
+budget.initialize()
+summary = evaluate_benchmark(
+    spec, predictions, fresh_output, submission_id=submission_id, model=model,
+    submission_budget=budget, authenticated_participant=owner_assigned_id,
+)
+```
+
+Pin both file digests before opening the benchmark. The benchmark specification
+pins its protocol and release rules. The owner authenticates the participant
+outside the SDK and maps the account to a stable local ID. Never use a
+submitter-provided manifest field as proof of identity. Admission serializes
+the budget, cooldown and duplicate checks in one SQLite transaction. Reusing
+a submission ID, model revision or prediction file within one account is
+rejected. A failure after admission consumes the slot. Validation errors
+before admission stay local. A changed policy, missing database or different
+input snapshot blocks scoring.
+
+Protect the database, journal and owner reports. Reinitializing the ledger,
+colluding accounts, reordered submissions, dishonest model identities,
+timing observations and manual release of local results remain operator
+risks. Close admission before a separately reviewed final holdout evaluation.
+This initial profile has no participant leaderboard export and makes no
+differential privacy guarantee.
