@@ -123,6 +123,88 @@ def evaluate(owner, index=0, **options):
     )
 
 
+def _budget(owner, limit=1, cooldown=0):
+    from privatelabbench.submission_budget import SubmissionBudget
+
+    return SubmissionBudget(
+        owner["root"] / "submissions.db",
+        sha256(owner["spec_path"].read_bytes()).hexdigest(),
+        sha256(owner["private"].read_bytes()).hexdigest(),
+        limit,
+        cooldown,
+    )
+
+
+def test_budget_withholds_public_feedback_and_survives_output_changes(owner):
+    budget = _budget(owner)
+    budget.initialize()
+    options = dict(submission_budget=budget, authenticated_participant="owner-record-1")
+    evaluate(owner, **options)
+    folder = owner["root"] / "result-0"
+    assert (folder / "evaluation_receipt.json").exists()
+    assert not (folder / "evaluation_receipt.shareable.json").exists()
+    with pytest.raises(ValueError, match="rejected by owner"):
+        evaluate(owner, 1, **options)
+    with pytest.raises(ValueError, match="policy differs"):
+        evaluate(
+            owner,
+            1,
+            submission_budget=_budget(owner, 10),
+            authenticated_participant="owner-record-1",
+        )
+    assert not (owner["root"] / "result-1").exists()
+
+
+def test_duplicate_requests_cooldown_and_missing_ledger(owner, monkeypatch):
+    from privatelabbench import submission_budget
+
+    budget = _budget(owner, limit=3, cooldown=10)
+    options = dict(submission_budget=budget, authenticated_participant="owner-record-1")
+    with pytest.raises(ValueError, match="unavailable"):
+        evaluate(owner, **options)
+    assert not budget.path.exists()
+    budget.initialize()
+    monkeypatch.setattr(submission_budget.time, "time", lambda: 100)
+    evaluate(owner, **options)
+    with pytest.raises(ValueError, match="rejected by owner"):
+        evaluate(owner, 1, **options)
+    monkeypatch.setattr(submission_budget.time, "time", lambda: 110)
+    evaluate(owner, 1, **options)
+    monkeypatch.setattr(submission_budget.time, "time", lambda: 120)
+    with pytest.raises(ValueError, match="rejected by owner"):
+        evaluate_benchmark(
+            owner["spec_path"],
+            owner["predictions"][2],
+            owner["root"] / "retry",
+            submission_id="retry",
+            model=owner["models"][0],
+            **options,
+        )
+
+
+def test_concurrent_admission_is_atomic(owner):
+    from concurrent.futures import ThreadPoolExecutor
+
+    budget = _budget(owner)
+    budget.initialize()
+
+    def submit(i):
+        try:
+            evaluate(
+                owner,
+                i,
+                submission_budget=budget,
+                authenticated_participant="same-owner-record",
+            )
+        except ValueError as exc:
+            assert "rejected by owner" in str(exc)
+            return False
+        return True
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        assert sum(pool.map(submit, range(3))) == 1
+
+
 def test_owner_alignment_template_and_public_receipt_never_include_targets_or_ids(
     owner,
 ):
