@@ -128,6 +128,30 @@ package format and remains local. Dedicated Linux CI exercises actual imports,
 weights, read-only mounts, output/resource attacks, CLI output and owned-container
 cleanup. GPU execution and independent security audit are still unverified.
 
+### Check a proposed GPU test host
+
+Run `python scripts/check_gpu_host.py` from the checkout on the dedicated
+Linux host. It checks the Linux device nodes, local Docker socket, registered
+runsc runtime, NVIDIA Container Toolkit and exact driver match against
+`runsc nvproxy list-supported-drivers`. The script prints aggregate checks
+and exits 1 when blocked. Exit 0 means the host needs operator review.
+It launches no container and always reports `gpu_isolation_validated: false`.
+
+Before a trial, verify the physical GPU, driver, platform and nvproxy settings
+against [gVisor's GPU compatibility guide](https://gvisor.dev/docs/user_guide/gpu/).
+Confirm the daemon uses the same runsc binary and the approved device scope.
+Record the kernel, runtime, driver, immutable image and package digests locally.
+Keep CPU execution as the default. Reject an unsupported GPU request without
+falling back to a host process or passing unrestricted devices to the guest.
+
+For [issue #122](https://github.com/dipeshbabu/private-lab-bench/issues/122),
+freeze the workload, CPU reference and tolerances before testing. Retain
+aggregate parity, visible-device counts, filesystem and network isolation,
+timeout, output cap, concurrency and cleanup results. Record measured CPU and
+GPU memory controls separately. Host cgroups alone cannot establish a GPU
+memory cap. Document driver trust, residual channels and any unenforced limits
+for independent review before claiming support.
+
 ## Enforced controls
 
 Every run requests gVisor, a non-root UID, no Linux capabilities, no new
