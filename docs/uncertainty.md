@@ -109,3 +109,49 @@ Use the paired model-comparison workflow tracked in issue #28 for candidate-vers
 ## Reproducibility guidance
 
 For a reported result, retain the evaluation receipt and record the confidence level, number of resamples, seed, task/protocol identity, and PrivateLabBench version. Increasing the number of resamples reduces Monte Carlo noise in the reported percentile bounds but does not remove sampling uncertainty in the underlying dataset.
+## Local calibration and selective prediction
+
+For a classifier with a fixed ordered label list, use
+`privatelabbench.eval.reliability.classification_reliability`. Supply a full
+probability matrix in that order, including both columns for binary tasks.
+Choose confidence thresholds and the number of equal-width bins in advance.
+
+```python
+from privatelabbench.eval.reliability import classification_reliability
+
+report = classification_reliability(
+    ["yes", "no", "yes"], [[0.8, 0.2], [0.25, 0.75], [0.5, 0.5]],
+    classes=["yes", "no"], thresholds=[0.5, 0.8, 0.95], bins=5,
+)
+```
+
+The first class in a tie wins. Plot the nonempty diagram bins with
+`mean_confidence` on the horizontal axis and `accuracy` on the vertical
+axis. Bins include the left edge and the final bin includes 1. Expected
+calibration error (ECE) is the count-weighted mean absolute difference
+between these coordinates. Top-label agreement can conceal rare-class
+errors. Use the same bins on prespecified groups and shifted cohorts.
+
+Each risk-coverage point accepts confidence at or above its cutoff.
+Coverage is the fraction retained. Risk is the classification error among
+retained cases, with a nominal 95% Wilson interval under independent
+sampling. Both risk and interval are null if every prediction is withheld.
+Small groups yield imprecise intervals. Choosing cutoffs after viewing test
+errors invalidates the prospective interpretation.
+
+## Split-conformal regression
+
+`split_conformal_regression(calibration, test, alpha=0.1, exchangeable=True)`
+accepts separate iterables of (independent unit ID, target, prediction).
+Train the model separately and freeze it before calibrating. IDs must be
+unique, disjoint strings. Audit repeated subjects and training overlap
+before calling the function.
+
+The radius is the absolute calibration residual at one-based rank
+`ceil((n + 1) * (1 - alpha))`. The method rejects insufficient calibration
+data. It reports twice the radius as width and counts boundary ties as
+covered. Exchangeability supports a marginal interpretation over future
+draws. It cannot ensure coverage conditional on a subgroup or under
+arbitrary shift. Pass `exchangeable=False` for descriptive stress tests.
+These diagnostics stay local pending disclosure review. No automatic
+quality gate or public export consumes the new fields.
