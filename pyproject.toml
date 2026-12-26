@@ -47,8 +47,8 @@ Changelog = "https://github.com/dipeshbabu/private-lab-bench/blob/main/CHANGELOG
 Documentation = "https://github.com/dipeshbabu/private-lab-bench/tree/main/docs"
 
 [project.optional-dependencies]
-plugin-contracts = ["jsonschema>=4.0"]
 opendp = ["opendp>=0.16.0,<0.17"]
+plugin-contracts = ["jsonschema>=4.0"]
 proteingym = ["biopython>=1.81,<2"]
 matbench = ["matminer>=0.9.3,<0.11"]
 signing = ["cryptography>=41.0"]
