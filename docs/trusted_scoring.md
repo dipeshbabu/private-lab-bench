@@ -6,7 +6,7 @@ icon: material/calculator-variant-outline
 
 `plb score` runs an explicitly approved, pinned local numeric model and writes a local prediction table. An opt-in pipeline then uses the ordinary evaluator, external-validation profile, and release gate. No private inputs are sent to a model developer or an online evaluator.
 
-**This is trusted in-process execution, with no security sandbox.** Review the model, installed Python environment, and dependencies before approving them. The first implementation accepts only a constrained numeric JSON linear model through the built-in `plb.linear-json@1.0.0` adapter. It rejects pickle, executable submissions, arbitrary module names, remote model URLs, and untrusted execution requests. It performs no network download or remote-code loading.
+**This is trusted in-process execution, with no security sandbox.** Review the model, installed Python environment, and dependencies before approving them. All three CPU adapters accept a constrained numeric JSON linear model. They reject pickle, executable submissions, arbitrary module names, remote model URLs, and untrusted execution requests.
 
 ## Run the controlled example
 
@@ -51,7 +51,36 @@ The reference scorer bounds artifact size at 8 MiB, input CSV size at 64 MiB, an
 
 ## Adapter and future execution boundary
 
-`TrustedModelAdapter` exposes the versioned `trusted-model-adapter/v1` interface: load approved artifact bytes, then map an explicitly ordered numeric matrix to one prediction per observation. PLB owns ID alignment, schema/unit/digest checks, local provenance, and evaluation. The current dispatcher accepts the reviewed built-in adapter only. It does not auto-discover or import a Python module named in a manifest.
+`TrustedModelAdapter` exposes the versioned `trusted-model-adapter/v1` interface. An adapter loads approved artifact bytes and maps an explicitly ordered numeric matrix to one prediction per observation. PLB owns ID alignment, schema, units, digest checks, local provenance and evaluation.
+
+### Optional CPU backends in the development checkout
+
+Copy the reference model directory and change only `adapter.id` in its
+manifest. Use the same score command with the new manifest and a fresh
+output path. All three adapters use version `1.0.0`.
+
+| Adapter | Install from checkout | Reviewed architecture |
+| --- | --- | --- |
+| `plb.linear-json` | Core package | NumPy affine map |
+| `plb.torch-linear` | `python -m pip install '.[torch-cpu]'` | PyTorch CPU linear operation in inference mode |
+| `plb.onnx-linear` | `python -m pip install '.[onnx-cpu]'` | ONNX Runtime CPU Gemm, opset 13, IR 8 |
+
+Both optional backends build the fixed operation in memory from the
+digest-checked coefficients and intercept. They accept only the numeric
+JSON contract. External graphs, Python classes, pickle checkpoints, GPU
+execution and custom operators are unsupported. The installed runtime is
+trusted. Use the separate sandbox for untrusted model code.
+
+The input is a float64 matrix of at most 256 rows per batch. Only ordered
+features reach the computation. The result is one finite scalar per row.
+Binary classification applies the same stable sigmoid and ordered classes
+as the reference scorer. Pin backend versions for reproducibility and
+check numerical tolerance on your hardware. The reference test uses an
+absolute tolerance of 1e-12 for the synthetic linear model.
+
+Local provenance records the backend, CPU batch settings and digests for
+the model, manifest, preprocessing and predictions. Owner-only hidden
+benchmark admission still requires the original reference adapter.
 
 An approved adapter remains trusted code with process access. Untrusted submitted
 scripts use the separate [Linux/gVisor executor](sandbox.md), which enforces
