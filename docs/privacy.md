@@ -340,3 +340,59 @@ Before describing a PrivateLabBench output as differentially private, verify all
 6. The implementation/backend is appropriate for the assurance level required by the application.
 
 If any item is missing, describe the output as an exact aggregate, heuristic perturbation, empirical privacy audit, or policy gate as appropriate—not as a formal DP guarantee.
+## Experimental subject-level metrics
+
+Use this opt-in SDK for a fixed public roster. Each individual contributes
+one bounded scalar per query. The operator fixes the roster, within-subject
+order, cap, measurement rules, query list and release schedule before seeing
+private outcomes. The private rows are triples of opaque subject ID, target
+and prediction. IDs stay local.
+
+```python
+from privatelabbench.privacy.formal import PrivacyBudget
+from privatelabbench.privacy.subject_metrics import SubjectMetric
+
+budget = PrivacyBudget(0.5)
+rows = [("a", 1.0, 1.5), ("a", 0.0, 2.0), ("b", 2.0, 2.1)]
+query = SubjectMetric("mae", public_size=2, max_rows=2, error_cap=1.0, epsilon=0.25)
+noisy_result = query.release(rows, budget=budget)
+```
+
+For repeated runs use one protected SQLite ledger for every query about
+the same or potentially overlapping population. The in-memory example is
+for a single process. Each call spends its own epsilon before sampling,
+including a separate RMSE call after MSE. Under sequential composition,
+add all charged epsilons. Keep errors, release timing, roster validation,
+exact diagnostics and the ledger private. Review the public parameters
+and decision to release independently. The result is a primitive output
+for such a review. This API cannot account for other release channels.
+
+### What each measurement protects
+
+Adjacency replaces one subject's complete history while keeping its slot
+and all other subjects fixed. Every subject must have at least one row.
+The caller checks roster identity and stable ordering. The implementation
+checks the declared size and validates every row, including those after
+the per-subject limit. Missing values and nonfinite numbers stop the query.
+It averages the first `max_rows` validly ordered measurements per subject.
+The resulting mean weights people equally even when visit counts vary.
+
+| Query | Contribution per person | Post-processing |
+| --- | --- | --- |
+| `mae` | Mean absolute error clipped per visit at public cap C | Clamp noisy mean to [0, C] |
+| `mse`, `rmse` | Mean square of clipped absolute errors | Clamp to [0, C²], then take the square root for RMSE |
+| `tp`, `fp`, `tn`, `fn` | Fraction of retained binary visits in that cell | Clamp to [0, 1] and multiply by public roster size |
+
+With N subjects and contribution width W, the mathematical mean sensitivity
+is W/N. The existing OpenDP clamp, mean and Laplace chain checks the
+floating-point privacy map at symmetric distance two for one replacement.
+The supported widths are C, C² and 1. Cell estimates are fractional
+subject counts and independent draws need not sum to N. Ratios, including
+rates with rare or zero denominators, and rank metrics are unsupported.
+Keep exact data and diagnostic artifacts out of any DP-only exchange.
+
+For a local synthetic utility check run `python -m scripts.subject_metric_utility`
+in a checkout with the OpenDP extra. The fixture uses public synthetic
+subjects only. Each replication is a separate simulated experiment with
+a fresh budget. Actual sampler results vary. Outside methodology and
+disclosure review are pending under issue #126.
