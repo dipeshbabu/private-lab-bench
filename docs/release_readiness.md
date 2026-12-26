@@ -35,6 +35,10 @@ See the [automated review summary](https://github.com/dipeshbabu/private-lab-ben
 for its revision, coverage, method and limits. Both unavailable external
 requirements continue to block publication.
 
+The [independent review brief](https://github.com/dipeshbabu/private-lab-bench/blob/main/audit/independent-review-scope.md)
+pins the source revision, lists the boundaries to inspect and describes private
+reporting and follow-up review.
+
 Each completed entry must link to its actual evidence. This record makes the
 decision reviewable; it does not authenticate a reviewer or prove the contents
 of a third-party report. Code and runtime changes made after a review still
