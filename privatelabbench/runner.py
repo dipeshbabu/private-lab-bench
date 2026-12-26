@@ -781,7 +781,7 @@ def run_config(
             config, _input_path(config, str(section(config, "input")["path"]))
         )
         config = replace(config, prepared_input=frame, validation_context=context)
-    summary = task.runner(config)
+    summary = task.run(config)
     if "diagnostics" in config.raw:
         from privatelabbench.eval.degradation import diagnose_shift, render_degradation
         from privatelabbench.reports.integrity import attach_integrity_metadata

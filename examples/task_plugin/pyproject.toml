@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "plb-contract-example"
+version = "1.0.0"
+requires-python = ">=3.10"
+dependencies = ["private-lab-bench", "jsonschema>=4.0"]
+
+[project.entry-points."privatelabbench.tasks"]
+example = "plb_contract_example:provide"
+
+[tool.setuptools]
+py-modules = ["plb_contract_example"]

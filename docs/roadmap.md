@@ -63,7 +63,7 @@ friction are documented. See the [trial guide](case_study/trial_guide.md) and
 
 ## Further work
 
-Task-owned configuration schemas, richer plugin compatibility metadata, and
-additional scientific domains remain candidates for later releases. The legacy
+The development SDK supports opt-in versioned task contracts and schema
+validation. Additional scientific domains remain candidates for later releases. The legacy
 raw-input multi-site workflow is molecule-specific; general cross-site evidence
 currently uses aggregate receipts.

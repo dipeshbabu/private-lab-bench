@@ -346,7 +346,9 @@ def validate_config(config_path: str) -> ConfigValidationResult:
         workflow = config.workflow
         ensure_builtin_tasks_registered()
         discover_entrypoint_tasks()
-        get_task(config.task_id)
+        task = get_task(config.task_id)
+        if task.contract:
+            task.contract.validate_config(config)
 
         if config.task_id in {"predictions", "tabular"}:
             _validate_predictions(
@@ -356,7 +358,7 @@ def validate_config(config_path: str) -> ConfigValidationResult:
             _validate_molecules(config, config_path=path, errors=errors)
         elif config.task_id in {"multi-site", "federated"}:
             _validate_federated(config, config_path=path, errors=errors)
-        else:
+        elif not task.contract:
             warnings.append(
                 f"Task '{config.task_id}' is provided by a plugin; only common config validation was run."
             )

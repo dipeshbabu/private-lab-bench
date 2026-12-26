@@ -50,3 +50,38 @@ plb eval-predictions predictions.csv --target target --prediction-column predict
 Packages can register tasks through the Python entry-point group `privatelabbench.tasks`.
 
 Useful contributions include scientific foundation-model adapters, proteins, materials, microscopy, robotics/trajectory evaluation, and better molecular featurizers. Heavy dependencies should remain optional.
+## Versioned task contracts
+
+An installed task may pass a `TaskContract` to `TaskSpec` or `register_task`.
+Use the development checkout with the `plugin-contracts` extra. Discovery
+loads installed Python code in the current process. Only install reviewed
+extensions. A task schema validates content and cannot isolate plugin code.
+
+| Provider | Compatibility |
+| --- | --- |
+| Existing `TaskSpec` without a contract | Common validation and existing runner behavior |
+| `task-contract/v1` | Self-contained JSON Schema 2020-12 objects for the full configuration, input section and result |
+| Other versions, schema references or duplicate IDs | Rejected during discovery |
+
+Declare supported metric names, exact protocol references and optional
+import names as tuples. A missing dependency fails before evaluation.
+Use `TaskSpec.run(config)` in SDK code for the same contract checks as
+`plb run`. The CLI also checks configuration and input schemas during
+`plb validate-config`. Plugins must still provide normal runner report
+fields and keep private information out of public artifacts. Result checks
+cannot undo a plugin's own side effects.
+
+The [fixture package](https://github.com/dipeshbabu/private-lab-bench/tree/main/examples/task_plugin)
+wraps the built-in prediction workflow. In a clean environment build and
+install both wheels, then exercise discovery, validation and scoring in a
+temporary working directory.
+
+```sh
+python -m pip install . ./examples/task_plugin
+python examples/task_plugin/check_install.py
+```
+
+To migrate, add schemas to an existing provider, declare every metric the
+runner emits, then test missing fields, invalid metric names, dependency
+absence and collisions with other installed providers. Discovery validates
+all returned specs before committing the batch to the registry.
